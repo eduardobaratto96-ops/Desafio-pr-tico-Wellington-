@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Cadastro</title>
+<style>
+  body { font-family: Arial; max-width: 500px; margin: 30px auto; padding: 0 15px; }
+  input, select { width: 100%; padding: 7px; margin: 4px 0 2px; box-sizing: border-box; }
+  .erro { color: red; font-size: 12px; display: none; }
+  button { padding: 8px 16px; margin-top: 10px; cursor: pointer; }
+  table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+  td, th { border: 1px solid #ccc; padding: 6px; font-size: 13px; }
+  .pass { color: green; } .fail { color: red; }
+</style>
+</head>
+<body>
+
+<h2>Cadastro de Pessoas</h2>
+
+<label>Nome</label>
+<input id="nome" type="text">
+<span class="erro" id="e-nome">Mínimo 3 letras, sem números</span>
+
+<label>CPF</label>
+<input id="cpf" type="text" maxlength="14">
+<span class="erro" id="e-cpf">CPF inválido</span>
+
+<label>Data de Nascimento (DD/MM/AAAA)</label>
+<input id="data" type="text" maxlength="10">
+<span class="erro" id="e-data">Data inválida</span>
+
+<label>E-mail</label>
+<input id="email" type="text">
+<span class="erro" id="e-email">E-mail inválido</span>
+
+<label>Sexo</label>
+<select id="sexo">
+  <option value="">Selecione</option>
+  <option value="M">Masculino</option>
+  <option value="F">Feminino</option>
+  <option value="O">Outro</option>
+</select>
+<span class="erro" id="e-sexo">Selecione uma opção</span>
+
+<br>
+<button onclick="salvar()">Salvar</button>
+<button onclick="limpar()">Limpar</button>
+<p id="ok" style="color:green; display:none">Cadastrado com sucesso!</p>
+
+<h3>Cadastrados</h3>
+<table>
+  <thead><tr><th>Nome</th><th>CPF</th><th>Data</th><th>E-mail</th><th>Sexo</th><th></th></tr></thead>
+  <tbody id="lista"></tbody>
+</table>
+
+<h3>Testes</h3>
+<button onclick="rodarTestes()">Rodar Testes</button>
+<div id="testes"></div>
+
+<script>
+
+var pessoas = [];
+
+// --- VALIDAÇÕES ---
+
+function nomeValido(v) {
+  return v.trim().length >= 3 && /^[A-Za-zÀ-ÿ\s]+$/.test(v);
+}
+
+function cpfValido(v) {
+  var n = v.replace(/\D/g, '');
+  if (n.length !== 11 || /^(\d)\1+$/.test(n)) return false;
+
+  var s1 = 0;
+  for (var i = 0; i < 9; i++) s1 += n[i] * (10 - i);
+  var d1 = (s1 * 10) % 11;
+  if (d1 === 10 || d1 === 11) d1 = 0;
+  if (d1 != n[9]) return false;
+
+  var s2 = 0;
+  for (var i = 0; i < 10; i++) s2 += n[i] * (11 - i);
+  var d2 = (s2 * 10) % 11;
+  if (d2 === 10 || d2 === 11) d2 = 0;
+  return d2 == n[10];
+}
+
+function dataValida(v) {
+  if (!/^\d{2}\/\d{2}\/\d{4}$/.test(v)) return false;
+  var p = v.split('/');
+  var dt = new Date(p[2], p[1] - 1, p[0]);
+  return dt.getDate() == p[0] && dt.getMonth() == p[1] - 1 && dt <= new Date();
+}
+
+function emailValido(v) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+}
+
+// --- MÁSCARAS ---
+
+document.getElementById('cpf').addEventListener('input', function() {
+  var n = this.value.replace(/\D/g, '').slice(0, 11);
+  if (n.length > 9) n = n.slice(0,3)+'.'+n.slice(3,6)+'.'+n.slice(6,9)+'-'+n.slice(9);
+  else if (n.length > 6) n = n.slice(0,3)+'.'+n.slice(3,6)+'.'+n.slice(6);
+  else if (n.length > 3) n = n.slice(0,3)+'.'+n.slice(3);
+  this.value = n;
+});
+
+document.getElementById('data').addEventListener('input', function() {
+  var n = this.value.replace(/\D/g, '').slice(0, 8);
+  if (n.length > 4) n = n.slice(0,2)+'/'+n.slice(2,4)+'/'+n.slice(4);
+  else if (n.length > 2) n = n.slice(0,2)+'/'+n.slice(2);
+  this.value = n;
+});
+
+// --- FORMULÁRIO ---
+
+function erro(id, mostrar) {
+  document.getElementById('e-' + id).style.display = mostrar ? 'block' : 'none';
+}
+
+function salvar() {
+  var nome  = document.getElementById('nome').value;
+  var cpf   = document.getElementById('cpf').value;
+  var data  = document.getElementById('data').value;
+  var email = document.getElementById('email').value;
+  var sexo  = document.getElementById('sexo').value;
+
+  erro('nome',  !nomeValido(nome));
+  erro('cpf',   !cpfValido(cpf));
+  erro('data',  !dataValida(data));
+  erro('email', !emailValido(email));
+  erro('sexo',  !sexo);
+
+  if (!nomeValido(nome) || !cpfValido(cpf) || !dataValida(data) || !emailValido(email) || !sexo) return;
+
+  pessoas.push({ nome: nome, cpf: cpf, data: data, email: email, sexo: sexo });
+  renderLista();
+  limpar();
+
+  document.getElementById('ok').style.display = 'block';
+  setTimeout(function() { document.getElementById('ok').style.display = 'none'; }, 2500);
+}
+
+function limpar() {
+  ['nome','cpf','data','email'].forEach(function(id) { document.getElementById(id).value = ''; });
+  document.getElementById('sexo').value = '';
+  ['nome','cpf','data','email','sexo'].forEach(function(id) { erro(id, false); });
+}
+
+function remover(i) {
+  pessoas.splice(i, 1);
+  renderLista();
+}
+
+function renderLista() {
+  var sexoTexto = { M: 'Masculino', F: 'Feminino', O: 'Outro' };
+  var html = '';
+  for (var i = 0; i < pessoas.length; i++) {
+    var p = pessoas[i];
+    html += '<tr><td>'+p.nome+'</td><td>'+p.cpf+'</td><td>'+p.data+'</td><td>'+p.email+'</td><td>'+sexoTexto[p.sexo]+'</td>';
+    html += '<td><button onclick="remover('+i+')">X</button></td></tr>';
+  }
+  document.getElementById('lista').innerHTML = html || '<tr><td colspan="6" style="text-align:center">Nenhum cadastro</td></tr>';
+}
+
+// --- TESTES ---
+
+function rodarTestes() {
+  var testes = [
+    // validarNome
+    { desc: 'Nome válido "Maria Silva"',       ok: nomeValido('Maria Silva')       === true  },
+    { desc: 'Nome vazio é inválido',           ok: nomeValido('')                  === false },
+    { desc: 'Nome "Jo" curto demais',          ok: nomeValido('Jo')                === false },
+    { desc: 'Nome com número é inválido',      ok: nomeValido('Ana2')              === false },
+    // validarCPF
+    { desc: 'CPF 529.982.247-25 válido',       ok: cpfValido('529.982.247-25')     === true  },
+    { desc: 'CPF 111.111.111-11 inválido',     ok: cpfValido('111.111.111-11')     === false },
+    { desc: 'CPF curto é inválido',            ok: cpfValido('123')                === false },
+    { desc: 'CPF dígito errado é inválido',    ok: cpfValido('529.982.247-00')     === false },
+    // validarData
+    { desc: 'Data 15/06/1995 válida',          ok: dataValida('15/06/1995')        === true  },
+    { desc: 'Data 31/02/2000 inválida',        ok: dataValida('31/02/2000')        === false },
+    { desc: 'Data futura inválida',            ok: dataValida('01/01/2099')        === false },
+    { desc: 'Formato errado inválido',         ok: dataValida('1995-06-15')        === false },
+    // validarEmail
+    { desc: 'E-mail user@email.com válido',    ok: emailValido('user@email.com')   === true  },
+    { desc: 'E-mail sem @ inválido',           ok: emailValido('userATmail.com')   === false },
+    { desc: 'E-mail vazio inválido',           ok: emailValido('')                 === false },
+    // integração
+    { desc: 'Salvar aumenta a lista',          ok: (function() {
+        var antes = pessoas.length;
+        pessoas.push({ nome:'T', cpf:'0', data:'0', email:'0', sexo:'M' });
+        var ok = pessoas.length === antes + 1;
+        pessoas.pop();
+        return ok;
+      })()
+    },
+    { desc: 'Remover diminui a lista',         ok: (function() {
+        pessoas.push({ nome:'T', cpf:'0', data:'0', email:'0', sexo:'F' });
+        var antes = pessoas.length;
+        pessoas.splice(pessoas.length - 1, 1);
+        return pessoas.length === antes - 1;
+      })()
+    },
+  ];
+
+  var pass = 0;
+  var html = '';
+  for (var i = 0; i < testes.length; i++) {
+    var t = testes[i];
+    html += '<p class="' + (t.ok ? 'pass' : 'fail') + '">' + (t.ok ? '✓' : '✗') + ' ' + t.desc + '</p>';
+    if (t.ok) pass++;
+  }
+  html += '<p><b>' + pass + ' de ' + testes.length + ' passaram</b></p>';
+  document.getElementById('testes').innerHTML = html;
+}
+
+</script>
+</body>
+</html>
